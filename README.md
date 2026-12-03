@@ -201,6 +201,10 @@ faster lock-on turn are checked by the automated tests only. Results:
 
 ## Release notes
 
+- **1.0.2:** With the Going Commando Magneboots mod installed, you can strafe
+  on magnetic surfaces: Ratchet faces where the camera looks and moves with the
+  stick. Thanks to Promises. With the game's own Magneboots there's still no
+  strafing on magnetic surfaces. Everything else plays the same as 1.0.1.
 - **1.0.1:** Shows up in the launcher's list of mods. It plays the same as
   1.0.0. If you still have Better movement (Going Commando), this mod's old
   version, remove it.
