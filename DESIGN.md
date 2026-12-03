@@ -203,10 +203,10 @@ the surface 3.0 / ×5.5 / 4.2. Nothing to port.
 | rac2 | rac1, and the mod |
 |---|---|
 | L2/R2 strafe; L1 looks, R1 crouches | rac1 looks on L1 or L2 (`held & 5`) and crouches on R1 or R2 (`held & 0xA`). `process_report` takes the strafe button(s) out of `held`, `pressed`, `released`, the `raw_` copies, `unk348`, the newest press-history entry and their pressure (`analog[14]` L2, `[15]` R2), and keeps them for the strafe. That happens in play (`cinematic_mode` 0), on foot (vehicle mode 0), in control modes 0, 1, 2, 4, 5, 6, 8 and 0xC, and outside state 0x81, rac1's own strafe-like state. The menus read the `_unmasked` copies, which are left alone |
-| Strafing allowed | follow camera in use (`g_current_follow_cam`, `D_L00_00166F00`: its s16 at `+0x86` is 0; rac1's volume cameras test the same), gravity mode 0, or 1 (a surface's) outside the Magneboots' own states 0x3F, 0x70 and 0x71 (`bm_strafe_gravity_ok`), not state 0x10 |
+| Strafing allowed | follow camera in use (`g_current_follow_cam`, `D_L00_00166F00`: its s16 at `+0x86` is 0; rac1's volume cameras test the same), gravity mode 0, or 1 (a surface's) outside idle and the Magneboots' own states 0x3F, 0x70 and 0x71 (`bm_strafe_gravity_ok`; rac1's Magneboots stand him in idle under gravity 1 too, `resolve_hero_gravity_mode`, where the standing start would start the magnet walk), not state 0x10 |
 | Sectors | the mod's own, from the stick axes (`+0x1D20`), as rac2 |
-| Facing | `turn_to_heading` in the run: the camera's yaw (`camera_yaw`, `D_L00_00166ED8`) for the call, rac2's spring values, the strafe's own yaw rate kept by the mod, yaw rate and error zeroed after; then the side factor on `ground_speed` (`+0x194`), as rac2 does before its speed step |
-| Velocity | `set_planar_velocity` in the run: the stick's yaw instead of the facing |
+| Facing | `turn_to_heading` in the run: the camera's yaw (`camera_yaw`, `D_L00_00166ED8`) for the call, rac2's spring values, the strafe's own yaw rate kept by the mod, yaw rate and error zeroed after; then the side factor on `ground_speed` (`+0x194`), as rac2 does before its speed step. Under a surface's gravity `turn_to` turns him to the stick's way in the world (`+0x170`, from `stick_target`) instead of the move yaw, so for the call that is row 0 of `player_camera_matrix`, the way the stick's forward goes |
+| Velocity | `set_planar_velocity` in the run: the stick's yaw instead of the facing. Under a surface's gravity `set_planar_vel` moves him along his facing whatever the angle, so the mod then sets the velocity (`+0xE0`) along the stick's way (`+0x170`) laid flat on the surface (`ground_normal`, `+0x270`), at `ground_speed` (`bm_surface_strafe_velocity`) |
 | Standing | steered: stick amount (`+0x229C`) set to 0.23 for the transition when idle, strafing and 10° off. The run's exit (2.3) waits for 2° |
 | Plain jump | steered (2.4) |
 | Flip | steered: rac1 enters 0xB only from its crouch high jump (`try_start_hero_jump`): `(pad_held & 0xA)` and X and a stick press (`0x1F000`) within the window (`check_pad_press_separation`, 12 ticks unless forward, `get_hero_high_jump_input_window_frames`). For the tick, the mod puts R1 in `pad_held` and the stick-flick bit in X's press-history entry. rac1's own entry then picks `0x1C + stick_direction_vs_facing()`, the same animations as rac2. Each tick after, `update_motion_input`'s pre-step presets the drift so rac1's easing (toward 4.2 at 8 u/s², or 0 near landing) lands on rac2's value; it clears the takeoff part (`air_target_speed` 0), and the post-step sets the ground speed to the flat speed |
@@ -467,6 +467,7 @@ does). NTSC-U's are the same globals and functions at the US addresses.
 | `Moby_PlaySound` | `func_0022ED80` | `FUN_0022da68` | function | `us_map.tsv` (executable) |
 | `opt_cam_yaw_rate` (the camera speed option, 8.1) | `0x0015EEE4` (`follow_camera_update`'s `vendor_stock[5]`) | `0x0015EDE4` | relocate | NTSC decomp `rnc/game/options.h` |
 | `follow_cam_setting_value` (the turn's gain) | `D_L00_0015F044` | `0x0015EF44` | relocate_level(0) | NTSC decomp `follow_camera_update.c` |
+| `player_camera_matrix` (row 0, the stick's forward) | `D_L00_001670D0` | `0x00166FD0` | relocate_level(0) | PAL's less 0x100, as `camera_yaw`; confirmed in play on NTSC-U |
 
 Until 0.3.1 the mod also wrote, for `modern` (8.3), the pitch's three steps
 (`follow_camera_pitch_input_tracking_step_limit`, `_return_step_limit`,
@@ -499,8 +500,10 @@ Hero offsets (`include/structs/hero.h`; seen in the code cited):
 | Field | Offset | Field | Offset |
 |---|---|---|---|
 | facing (`rot.z`) | `+0x98` | `momentum` | `+0x150` |
+| `velocity` | `+0xE0` | the stick's way in the world (`stick_target`) | `+0x170` |
 | `speed_xy` | `+0x160` | `flat_speed` | `+0x164` |
 | `move_yaw`, `yaw_rate`, `yaw_error` | `+0x180`, `+0x184`, `+0x188` | `target_speed`, `ground_speed`, `state_timer` | `+0x190`, `+0x194`, `+0x198` |
+| `ground_normal` | `+0x270` | | |
 | `unk308` | `+0x308` (s16) | `unk3B8` (along the stick), `unk3BE` (turnaround) | `+0x3B8`, `+0x3BE` (s16) |
 | `past_jump_apex` | `+0x41E` (s16) | `takeoff_frame` | `+0x420` |
 | `air_stick_speed` | `+0x424` | `frames_to_land` | `+0x44C` |

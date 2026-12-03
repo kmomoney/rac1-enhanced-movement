@@ -191,12 +191,14 @@ static void gravity(void) {
     CHECK_EQ(bm_strafe_gravity_ok(0, RAC1_STATE_RUN), 1);
     CHECK_EQ(bm_strafe_gravity_ok(0, RAC1_STATE_MAGNET_WALK), 1);
 
-    // A surface's gravity in the plain run, idle and jump (Gravity Boots played as plain ground).
+    // A surface's gravity in the plain run and jump (Gravity Boots played as plain ground).
     CHECK_EQ(bm_strafe_gravity_ok(1, RAC1_STATE_RUN), 1);
-    CHECK_EQ(bm_strafe_gravity_ok(1, RAC1_STATE_IDLE), 1);
     CHECK_EQ(bm_strafe_gravity_ok(1, RAC1_STATE_JUMP), 1);
 
-    // The Magneboots' own walk, wrench swing and hop do not.
+    // Standing on the surface does not: rac1's Magneboots stand him in plain idle too.
+    CHECK_EQ(bm_strafe_gravity_ok(1, RAC1_STATE_IDLE), 0);
+
+    // The Magneboots' own walk, wrench swing and hop do not either.
     CHECK_EQ(bm_strafe_gravity_ok(1, RAC1_STATE_MAGNET_WALK), 0);
     CHECK_EQ(bm_strafe_gravity_ok(1, RAC1_STATE_MAGNET_WRENCH), 0);
     CHECK_EQ(bm_strafe_gravity_ok(1, RAC1_STATE_MAGNET_HOP), 0);
