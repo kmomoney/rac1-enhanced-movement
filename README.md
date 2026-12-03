@@ -165,7 +165,8 @@ only changes how your own character moves.
 - **No strafing** under a level's fixed camera (such as Kalebo III's arena),
   in the Magneboots' own walk on magnetic surfaces, or in the long jump (as in
   Going Commando). With a mod that plays magnetic surfaces as plain ground,
-  such as Going Commando Magneboots, you strafe there too.
+  such as Going Commando Magneboots, you strafe there too once you're moving.
+  Standing still on a magnetic surface, the strafe waits for the stick.
 - **On ice and on conveyors,** Ratchet runs as in the first game.
 - **Heli-pack and falls:** a few small Going Commando differences in the
   hover, the glide and how fast he starts to fall are out of the mod's reach.

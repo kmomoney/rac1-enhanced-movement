@@ -151,8 +151,8 @@ typedef struct taken {
 /* What the stubs saw: their calls, counted, and the last arguments and values each read. */
 static int g_turn_calls, g_approach_calls, g_planar_calls, g_update_calls, g_advance_calls,
     g_pad_calls, g_camera_calls;
-static float g_turn_args[3], g_turn_move_yaw, g_approach_args[2], g_approach_target, g_planar_angle,
-    g_advance_speed, g_advance_frame;
+static float g_turn_args[3], g_turn_move_yaw, g_turn_stick_dir[3], g_approach_args[2],
+    g_approach_target, g_planar_angle, g_advance_speed, g_advance_frame;
 static int32_t g_advance_changing;
 static float g_turn_error = 0.25f; /* the yaw error the game's turn leaves */
 static void (*g_inside)(void);     /* what the state machine does inside hero_update */
@@ -181,6 +181,12 @@ static void orig_turn(int32_t m, float a, float d, float l) {
     g_turn_args[1] = d;
     g_turn_args[2] = l;
     g_turn_move_yaw = getf(H(BM_HERO_MOVE_YAW));
+
+    // Under a surface's gravity rac1's turn reads the stick's way in the world instead.
+    for (int i = 0; i < 3; i++) {
+        g_turn_stick_dir[i] = getf(H(BM_HERO_STICK_DIR + 4 * i));
+    }
+
     putf(H(BM_HERO_YAW_RATE), 0.5f); /* the game's turn moves the yaw rate */
     putf(H(BM_HERO_YAW_ERROR), g_turn_error);
 }
@@ -1133,6 +1139,84 @@ static void strafing(void) {
     CALL_UPDATE();
 }
 
+/* Magnetic surfaces (gravity mode 1). rac1's own Magneboots stand him in plain idle and walk him in
+ * state 0x3F there: no strafe, so no standing start and no strafe camera. A mod that plays them as
+ * plain ground runs him in state 2: the strafe's turn is shown the camera's forward as the stick's
+ * way and gets the real one back, and he moves along the stick laid flat on the surface. */
+static void magnet_surface(void) {
+    defaults();
+    load_mod();
+    reset_game();
+    g_mem[H(BM_HERO_GRAVITY_MODE)] = 1;
+    puts16(H(BM_HERO_UNK308), 1);
+    putf(D->camera_yaw, 2.0f);
+    putf(H(BM_HERO_FACING), 0.0f);
+
+    // Standing on the surface, turned away from the camera, L2 held: rac1 is shown no stick (a
+    // stick past 0.22 would start the magnet walk) and the camera gets no strafe requests.
+    putu(H(BM_HERO_STATE), 0);
+    putu(H(BM_HERO_CONTROL_MODE), 0);
+    putf(H(BM_HERO_STICK), 0.0f);
+    putu(P(BM_PAD_HELD), BM_PAD_L2);
+    CALL_PAD();
+    g_inside = idle_tick;
+    CALL_UPDATE();
+    CHECK_NEAR(getf(H(BM_HERO_STICK)), 0.0, TOL);
+    g_orbit_calls = g_slide_calls = 0;
+    CALL_CAMERA();
+    CHECK_EQ(g_orbit_calls, 0);
+    CHECK_EQ(g_slide_calls, 0);
+
+    // In the magnet walk, no strafe either.
+    putu(H(BM_HERO_STATE), 0x3F);
+    putu(H(BM_HERO_CONTROL_MODE), 1);
+    putu(P(BM_PAD_HELD), BM_PAD_L2);
+    CALL_PAD();
+    g_inside = NULL;
+    CALL_UPDATE();
+    g_orbit_calls = 0;
+    CALL_CAMERA();
+    CHECK_EQ(g_orbit_calls, 0);
+
+    // Running in state 2 on a floor (up +z), the stick's way +x and a little into the floor, the
+    // camera's forward +y.
+    const float stick_dir[3] = {1.0f, 0.0f, -0.5f};
+    const float forward[3] = {0.0f, 1.0f, 0.0f};
+
+    for (int i = 0; i < 3; i++) {
+        putf(H(BM_HERO_STICK_DIR + 4 * i), stick_dir[i]);
+        putf(D->cam_matrix + 4 * i, forward[i]);
+    }
+
+    putf(H(BM_HERO_GROUND_NORMAL + 8), 1.0f);
+    putf(H(BM_HERO_GROUND_SPEED), 0.1f);
+    putf(H(BM_HERO_STICK), 1.0f);
+    putu(H(BM_HERO_STATE), 2);
+    putu(P(BM_PAD_HELD), BM_PAD_L2);
+    CALL_PAD();
+    g_inside = run_tick;
+    CALL_UPDATE();
+
+    // The turn saw the camera's forward, and the stick's way is back after it.
+    CHECK_NEAR(g_turn_stick_dir[0], 0.0, TOL);
+    CHECK_NEAR(g_turn_stick_dir[1], 1.0, TOL);
+    CHECK_NEAR(g_turn_stick_dir[2], 0.0, TOL);
+    CHECK_NEAR(getf(H(BM_HERO_STICK_DIR)), 1.0, TOL);
+    CHECK_NEAR(getf(H(BM_HERO_STICK_DIR + 8)), -0.5, TOL);
+
+    // He moves along +x, flat on the floor, at his ground speed.
+    const float speed = getf(H(BM_HERO_GROUND_SPEED));
+    CHECK_EQ(speed > 0.0f, 1);
+    CHECK_NEAR(getf(H(BM_HERO_VELOCITY)), speed, TOL);
+    CHECK_NEAR(getf(H(BM_HERO_VELOCITY + 4)), 0.0, TOL);
+    CHECK_NEAR(getf(H(BM_HERO_VELOCITY + 8)), 0.0, TOL);
+
+    // And the strafe camera is asked for.
+    g_orbit_calls = 0;
+    CALL_CAMERA();
+    CHECK_EQ(g_orbit_calls, 1);
+}
+
 /* The `camera` setting's turn: each choice's gain, the only word written, put back before the next
  * tick; a saved `modern` (removed after 0.3.0) read as the default, Enhanced; nothing steered out
  * of play or written into another level's program; and the strafe camera alongside. */
@@ -1649,6 +1733,7 @@ int main(int argc, char** argv) {
         settings_off();
         camera_turn();
         clank();
+        magnet_surface();
     }
 
     pal_tick();
